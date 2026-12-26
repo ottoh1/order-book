@@ -17,9 +17,15 @@ struct Location {
     std::list<Order>::iterator it;
 };
 
+struct Trade {
+    int buyId, sellId;
+    int price, quantity;
+};
+
 class OrderBook {
 public:
-    bool addOrder(int id, Side side, int price, int quantity);
+    std::optional<std::vector<Trade>> addOrder(int id, Side side, int price, int quantity);
+    bool cancel(int id);
     std::optional<int> bestBid() const;
     std::optional<int> bestAsk() const;
     int quantityAt(Side side, int price) const;
