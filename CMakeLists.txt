@@ -13,3 +13,7 @@ enable_testing()
 add_executable(test_order_book tests/test_order_book.cpp)
 target_link_libraries(test_order_book PRIVATE order_book)
 add_test(NAME order_book COMMAND test_order_book)
+
+add_executable(test_random tests/test_random.cpp)
+target_link_libraries(test_random PRIVATE order_book)
+add_test(NAME random COMMAND test_random)
