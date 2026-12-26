@@ -69,7 +69,7 @@ int main() {
         if (!runSeed(seed)) return 1;
     }
     std::cout << "all random tests passed\n";
-    
+
     double fast = timeBook<OrderBook>();
     double slow = timeBook<SlowBook>();
 
