@@ -1,32 +1,54 @@
 #include "order_book.h"
 #include <iterator>
-#include <stdexcept>
 
-void SellBook::add(int id, int price, int quantity) {
-    auto& orders = levels_[price];
-    orders.push_back({id, quantity});
-    index_[id] = {price, std::prev(orders.end())};
-}
+bool OrderBook::addOrder(int id, Side side, int price, int quantity) {
+    if (price <= 0 || quantity <= 0) { return false; } // bad price or quantity
 
-bool SellBook::cancel(int id) {
     auto it = index_.find(id);
-    if (it == index_.end()) {
+    if (it != index_.end()) { // index already exists
         return false;
     }
-    Location& loc = it->second;
 
-    auto& orders = levels_[loc.price];
-    orders.erase(loc.it);
-    if (orders.empty()) {
-        levels_.erase(loc.price);
-    }
-
-    index_.erase(it);
+    auto& orders = (side == Side::Buy) ? bids_[price] : asks_[price];
+    orders.push_back({id, quantity});
+    index_[id] = {side, price, std::prev(orders.end())};
 
     return true;
 }
 
-int SellBook::bestPrice() const {
-    if (levels_.empty()) { throw std::invalid_argument("book is empty"); }
-    return levels_.begin()->first;
+std::optional<int> OrderBook::bestBid() const {
+    if (bids_.empty()) { // side is empty
+        return std::nullopt;
+    }
+    return bids_.begin()->first;
+}
+
+std::optional<int> OrderBook::bestAsk() const {
+    if (asks_.empty()) { // side is empty
+        return std::nullopt;
+    }
+    return asks_.begin()->first;
+}
+
+int OrderBook::quantityAt(Side side, int price) const {
+    const std::list<Order>* orders = nullptr;
+
+    if (side == Side::Buy) { // bids_
+        auto it = bids_.find(price);
+        if (it == bids_.end()) {
+            return 0;
+        }
+        orders = &(it->second);
+    } else { // asks_
+        auto it = asks_.find(price);
+        if (it == asks_.end()) {
+            return 0;
+        }
+        orders = &(it->second);
+    }
+    int total = 0;
+    for (const auto& o : *orders) {
+        total += o.quantity;
+    }
+    return total;
 }
