@@ -59,7 +59,7 @@ size_t apply(OrderBook& book, const Action& a) {
 // TODO 1: time all the actions together on a new book, return actions per second.
 // Add what apply returns to total.
 double actionsPerSecond(const std::vector<Action>& actions, size_t& total) {
-    OrderBook book;
+    OrderBook book(200000);
     int total_actions = actions.size();
 
     auto start = Clock::now();
@@ -80,7 +80,7 @@ std::vector<long long> measureEach(const std::vector<Action>& actions, size_t& t
     std::vector<long long> times;
     times.reserve(actions.size());
 
-    OrderBook book;
+    OrderBook book(200000);
 
     for (const Action& a : actions) {
         auto start = Clock::now();

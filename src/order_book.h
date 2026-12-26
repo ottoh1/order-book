@@ -25,6 +25,8 @@ struct Trade {
 
 class OrderBook {
 public:
+    OrderBook() = default;
+    explicit OrderBook(size_t expectedOrders) { index_.reserve(expectedOrders); }
     std::optional<std::vector<Trade>> addOrder(int id, Side side, int price, int quantity);
     std::optional<std::vector<Trade>> addMarketOrder(int id, Side side, int quantity);
     bool cancel(int id);
