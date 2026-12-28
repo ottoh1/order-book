@@ -50,14 +50,21 @@ void OrderBook::unlink(Level& lvl, int slot) {
     }
 }
 
-OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice) :
+bool OrderBook::canUseId(int id) const {
+    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] != -1) {
+        return false;
+    }
+    return true;
+}
+
+OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice, int maxId) :
     minPrice_(minPrice),
     maxPrice_(maxPrice),
     bestBid_(minPrice - 1),
     bestAsk_(maxPrice + 1),
     bids_(maxPrice - minPrice + 1),
-    asks_(maxPrice - minPrice + 1) {
-        index_.reserve(expectedOrders);
+    asks_(maxPrice - minPrice + 1),
+    index_(maxId + 1, -1) { // vector with maxId+1 elements each set to -1)
         pool_.reserve(expectedOrders);
 }
 
@@ -68,7 +75,7 @@ Level& OrderBook::level(Side side, int price) {
 std::optional<std::vector<Trade>> OrderBook::addOrder(int id, Side side, int price, int quantity) {
     if (price < minPrice_ || price > maxPrice_ || quantity <= 0) { return std::nullopt; } // bad price or quantity
 
-    if (index_.contains(id)) return std::nullopt; // id already exists
+    if (!canUseId(id)) return std::nullopt; // id already exists
 
     std::vector<Trade> trades = match(id, side, price, quantity);
 
@@ -91,7 +98,7 @@ std::optional<std::vector<Trade>> OrderBook::addOrder(int id, Side side, int pri
 std::optional<std::vector<Trade>> OrderBook::addMarketOrder(int id, Side side, int quantity) {
     if (quantity <= 0) { return std::nullopt; } // bad quantity
 
-    if (index_.contains(id)) return std::nullopt; // id already exists
+    if (!canUseId(id)) return std::nullopt; // id already exists
 
     int p = (side == Side::Buy) ? std::numeric_limits<int>::max() : 0; // paying inf or selling for 0
     return match(id, side, p, quantity);
@@ -146,11 +153,11 @@ std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity)
 }
 
 bool OrderBook::cancel(int id) {
-    auto it = index_.find(id);
-    if (it == index_.end()) {
+    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] == -1) {
         return false;
     }
-    int slot = it->second;
+
+    int slot = index_[id];
     Side side = pool_[slot].side;
     int price = pool_[slot].price;
     Level& lvl = level(side, price);
@@ -168,7 +175,7 @@ bool OrderBook::cancel(int id) {
         }
     }
 
-    index_.erase(it);
+    index_[id] = -1;
 
     return true;
 }

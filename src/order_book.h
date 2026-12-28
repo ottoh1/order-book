@@ -1,6 +1,5 @@
 #pragma once
 #include <optional>
-#include <unordered_map>
 #include <vector>
 
 enum class Side { Buy, Sell };
@@ -25,7 +24,7 @@ struct Trade {
 
 class OrderBook {
 public:
-    explicit OrderBook(size_t expectedOrders = 0, int minPrice = 1, int maxPrice = 20000);    
+    explicit OrderBook(size_t expectedOrders = 0, int minPrice = 1, int maxPrice = 20000, int maxId =1000000);    
 
     std::optional<std::vector<Trade>> addOrder(int id, Side side, int price, int quantity);
     std::optional<std::vector<Trade>> addMarketOrder(int id, Side side, int quantity);
@@ -42,6 +41,7 @@ private:
     void freeSlot(int slot);
     void pushBack(Level& lvl, int slot);
     void unlink(Level& lvl, int slot);
+    bool canUseId(int id) const;
 
     int minPrice_, maxPrice_;
     int bestBid_; // minPrice_ - 1 indicates 0 bids
@@ -49,5 +49,5 @@ private:
     std::vector<Level> bids_, asks_;
     std::vector<Order> pool_;
     int freeHead_ = -1;
-    std::unordered_map<int, int> index_; // order id -> slot in pool
+    std::vector<int> index_; // slot in pool indexed by id
 };

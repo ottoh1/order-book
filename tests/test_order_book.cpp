@@ -113,6 +113,69 @@ void testCancelReturnsFalse() {
     assert(!book.bestBid().has_value());
 }
 
+void testRejectsPriceOutsideRange() {
+    OrderBook book(0, 900, 1100);
+    assert(!book.addOrder(1, Side::Buy, 899, 10).has_value());
+    assert(!book.addOrder(2, Side::Sell, 1101, 10).has_value());
+    assert(book.addOrder(3, Side::Buy, 900, 10).has_value());
+    assert(book.addOrder(4, Side::Sell, 1100, 10).has_value());
+    assert(book.quantityAt(Side::Buy, 5000) == 0);
+}
+
+void testBestPriceSkipsGaps() {
+    OrderBook book(0, 900, 1100);
+    book.addOrder(1, Side::Sell, 1002, 10);
+    book.addOrder(2, Side::Sell, 1050, 10);
+    book.addOrder(3, Side::Buy, 1000, 10);
+    book.addOrder(4, Side::Buy, 950, 10);
+    book.cancel(1);
+    book.cancel(3);
+    assert(book.bestAsk() == 1050);
+    assert(book.bestBid() == 950);
+    book.addOrder(5, Side::Sell, 1001, 10);
+    assert(book.bestAsk() == 1001);
+}
+
+void testBestPriceWhenSideEmpties() {
+    OrderBook book(0, 900, 1100);
+    book.addOrder(1, Side::Sell, 1100, 10);
+    book.addMarketOrder(2, Side::Buy, 30);
+    assert(!book.bestAsk().has_value());
+    book.addOrder(3, Side::Buy, 900, 10);
+    book.cancel(3);
+    assert(!book.bestBid().has_value());
+    book.addOrder(4, Side::Sell, 1005, 10);
+    assert(book.bestAsk() == 1005);
+}
+
+void testRejectsIdOutsideRange() {
+    OrderBook book(0, 900, 1100, 50);
+    assert(!book.addOrder(-1, Side::Buy, 1000, 10).has_value());
+    assert(!book.addOrder(51, Side::Buy, 1000, 10).has_value());
+    assert(!book.addMarketOrder(51, Side::Buy, 10).has_value());
+    assert(book.addOrder(0, Side::Buy, 1000, 10).has_value());
+    assert(book.addOrder(50, Side::Buy, 1000, 10).has_value());
+    assert(book.quantityAt(Side::Buy, 1000) == 20);
+}
+
+void testCancelIdOutsideRange() {
+    OrderBook book(0, 900, 1100, 50);
+    bool negative = book.cancel(-1);
+    bool tooBig = book.cancel(51);
+    assert(!negative);
+    assert(!tooBig);
+}
+
+void testIdFreedAfterFill() {
+    OrderBook book(0, 900, 1100, 50);
+    book.addOrder(1, Side::Sell, 1002, 10);
+    book.addOrder(2, Side::Buy, 1002, 10);
+    bool cancelled = book.cancel(1);
+    assert(!cancelled);
+    assert(book.addOrder(1, Side::Sell, 1005, 10).has_value());
+    assert(book.bestAsk() == 1005);
+}
+
 int main() {
     testRejectsBadOrders();
     testLimitBuyLeftoverWaits();
@@ -123,5 +186,12 @@ int main() {
     testMarketOnEmptyBook();
     testCancelFromMiddle();
     testCancelReturnsFalse();
+    testRejectsPriceOutsideRange();
+    testBestPriceSkipsGaps();
+    testBestPriceWhenSideEmpties();
+    testRejectsIdOutsideRange();
+    testCancelIdOutsideRange();
+    testIdFreedAfterFill();
+
     std::cout << "all tests passed\n";
 }
