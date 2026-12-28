@@ -3,17 +3,37 @@
 #include <algorithm>
 #include <limits>
 
+OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice) :
+    minPrice_(minPrice),
+    maxPrice_(maxPrice),
+    bestBid_(minPrice - 1),
+    bestAsk_(maxPrice + 1),
+    bids_(maxPrice - minPrice + 1),
+    asks_(maxPrice - minPrice + 1) {
+        index_.reserve(expectedOrders);
+}
+
+std::list<Order>& OrderBook::level(Side side, int price) {
+    return (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
+}
+
 std::optional<std::vector<Trade>> OrderBook::addOrder(int id, Side side, int price, int quantity) {
-    if (price <= 0 || quantity <= 0) { return std::nullopt; } // bad price or quantity
+    if (price < minPrice_ || price > maxPrice_ || quantity <= 0) { return std::nullopt; } // bad price or quantity
 
     if (index_.contains(id)) return std::nullopt; // id already exists
 
     std::vector<Trade> trades = match(id, side, price, quantity);
 
     if (quantity > 0) {
-        auto& orders = (side == Side::Buy) ? bids_[price] : asks_[price];
+        auto& orders = level(side, price);
         orders.push_back({id, quantity});
         index_[id] = {side, price, std::prev(orders.end())};
+        
+        if (side == Side::Buy) {
+            bestBid_ = std::max(bestBid_, price);
+        } else {
+            bestAsk_ = std::min(bestAsk_, price);
+        }
     }
 
     return trades;
@@ -31,16 +51,15 @@ std::optional<std::vector<Trade>> OrderBook::addMarketOrder(int id, Side side, i
 std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity) {
     std::vector<Trade> trades;
     if (side == Side::Buy) { // buying if ask <= buy price
-        while (quantity > 0 && !asks_.empty() && asks_.begin()->first <= price) {
-            int best_ask = asks_.begin()->first;
-            Order& order = asks_.begin()->second.front();
+        while (quantity > 0 && bestAsk_ <= maxPrice_ && bestAsk_ <= price) {
+            Order& order = level(Side::Sell, bestAsk_).front();
 
             int quantity_sold = std::min(order.quantity, quantity);
 
             trades.push_back({
                 .buyId = id,
                 .sellId = order.id,
-                .price = best_ask,
+                .price = bestAsk_,
                 .quantity = quantity_sold
             });
 
@@ -53,16 +72,15 @@ std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity)
             quantity -= quantity_sold;
         }
     } else { // selling if bid >= sell price
-        while (quantity > 0 && !bids_.empty() && bids_.begin()->first >= price) {
-            int best_bid = bids_.begin()->first;
-            Order& order = bids_.begin()->second.front();
+        while (quantity > 0 && bestBid_ >= minPrice_ && bestBid_ >= price) {
+            Order& order = level(Side::Buy, bestBid_).front();
 
             int quantity_sold = std::min(order.quantity, quantity);
 
             trades.push_back({
                 .buyId = order.id,
                 .sellId = id,
-                .price = best_bid,
+                .price = bestBid_,
                 .quantity = quantity_sold
             });
 
@@ -85,14 +103,15 @@ bool OrderBook::cancel(int id) {
     }
     Location& loc = it->second;
 
-    auto& orders = (loc.side == Side::Buy) ? bids_[loc.price] : asks_[loc.price];
-    orders.erase(loc.it);
+    level(loc.side, loc.price).erase(loc.it);
 
-    if (orders.empty()) {
-        if (loc.side == Side::Buy) {
-            bids_.erase(loc.price);
-        } else {
-            asks_.erase(loc.price);
+    if (loc.side == Side::Buy) {
+        while (bestBid_ >= minPrice_ && level(Side::Buy, bestBid_).empty()) {
+            bestBid_ --;
+        }
+    } else {
+        while (bestAsk_ <= maxPrice_ && level(Side::Sell, bestAsk_).empty()) {
+            bestAsk_ ++;
         }
     }
 
@@ -102,38 +121,28 @@ bool OrderBook::cancel(int id) {
 }
 
 std::optional<int> OrderBook::bestBid() const {
-    if (bids_.empty()) { // side is empty
+    if (bestBid_ < minPrice_) { // side is empty
         return std::nullopt;
     }
-    return bids_.begin()->first;
+    return bestBid_;
 }
 
 std::optional<int> OrderBook::bestAsk() const {
-    if (asks_.empty()) { // side is empty
+    if (bestAsk_ > maxPrice_) { // side is empty
         return std::nullopt;
     }
-    return asks_.begin()->first;
+    return bestAsk_;
 }
 
 int OrderBook::quantityAt(Side side, int price) const {
-    const std::list<Order>* orders = nullptr;
+    if (price < minPrice_ || price > maxPrice_) { return 0; }
 
-    if (side == Side::Buy) { // bids_
-        auto it = bids_.find(price);
-        if (it == bids_.end()) {
-            return 0;
-        }
-        orders = &(it->second);
-    } else { // asks_
-        auto it = asks_.find(price);
-        if (it == asks_.end()) {
-            return 0;
-        }
-        orders = &(it->second);
-    }
+    const auto& orders = (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
+
     int total = 0;
-    for (const auto& o : *orders) {
+    for (const auto& o : orders) {
         total += o.quantity;
     }
+
     return total;
 }

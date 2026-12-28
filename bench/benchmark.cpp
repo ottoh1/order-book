@@ -56,8 +56,6 @@ size_t apply(OrderBook& book, const Action& a) {
     }
 }
 
-// TODO 1: time all the actions together on a new book, return actions per second.
-// Add what apply returns to total.
 double actionsPerSecond(const std::vector<Action>& actions, size_t& total) {
     OrderBook book(200000);
     int total_actions = actions.size();
@@ -75,7 +73,6 @@ double actionsPerSecond(const std::vector<Action>& actions, size_t& total) {
     return total_actions / seconds;
 }
 
-// TODO 2: time each action on its own on a new book, return every time in nanoseconds
 std::vector<long long> measureEach(const std::vector<Action>& actions, size_t& total) {
     std::vector<long long> times;
     times.reserve(actions.size());
@@ -94,7 +91,6 @@ std::vector<long long> measureEach(const std::vector<Action>& actions, size_t& t
     return times;
 }
 
-// TODO 3: p is 0 to 100. For p = 50, return the value halfway through the sorted vector
 long long percentile(const std::vector<long long>& sorted, double p) {
     int i = (sorted.size() - 1) * (p / 100);
     return sorted[i];

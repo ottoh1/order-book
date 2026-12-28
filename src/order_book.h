@@ -1,9 +1,8 @@
 #pragma once
-#include <functional>
 #include <list>
-#include <map>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 enum class Side { Buy, Sell };
 
@@ -25,8 +24,8 @@ struct Trade {
 
 class OrderBook {
 public:
-    OrderBook() = default;
-    explicit OrderBook(size_t expectedOrders) { index_.reserve(expectedOrders); }
+    explicit OrderBook(size_t expectedOrders = 0, int minPrice = 1, int maxPrice = 20000);    
+
     std::optional<std::vector<Trade>> addOrder(int id, Side side, int price, int quantity);
     std::optional<std::vector<Trade>> addMarketOrder(int id, Side side, int quantity);
     bool cancel(int id);
@@ -36,7 +35,11 @@ public:
 
 private:
     std::vector<Trade> match(int id, Side side, int price, int& quantity);
-    std::map<int, std::list<Order>, std::greater<int>> bids_; // price -> bid orders (highest first)
-    std::map<int, std::list<Order>> asks_; // price -> ask orders (lowest first)
+    std::list<Order>& level(Side side, int price); // returns list of orders at a given price
+
+    int minPrice_, maxPrice_;
+    int bestBid_; // minPrice_ - 1 indicates 0 bids
+    int bestAsk_; // maxPrice_ + 1 indicates 0 asks
+    std::vector<std::list<Order>> bids_, asks_; // orders indexed by price
     std::unordered_map<int, Location> index_; // id -> location
 };
