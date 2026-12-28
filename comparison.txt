@@ -2,6 +2,7 @@ building baseline (bd97d47)
 building reserve (de6b2f7)
 building array (3f5fb2b)
 building pool (be49f72)
+building ids (2fd4b19)
 round 1 of 5
 round 2 of 5
 round 3 of 5
@@ -9,7 +10,8 @@ round 4 of 5
 round 5 of 5
 
 version       million/s  median ns    99th ns      total
-baseline           12.1         86        265    2880558
-reserve            14.8         78        268    2880558
-array              22.2         53        206    2880558
-pool               24.8         49        177    2880558
+baseline           11.9         87        322    2880558
+reserve            14.8         78        260    2880558
+array              21.8         54        214    2880558
+pool               24.5         50        181    2880558
+ids                51.7         33        123    2880558
