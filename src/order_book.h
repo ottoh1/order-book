@@ -1,5 +1,4 @@
 #pragma once
-#include <list>
 #include <optional>
 #include <unordered_map>
 #include <vector>
@@ -7,13 +6,15 @@
 enum class Side { Buy, Sell };
 
 struct Order {
-    int id, quantity;
+    int id;
+    Side side;
+    int price, quantity;
+    int prev, next; // indicates neighboring Order
 };
 
-struct Location {
-    Side side;
-    int price;
-    std::list<Order>::iterator it;
+struct Level {
+    int head = -1;
+    int tail = -1;
 };
 
 struct Trade {
@@ -35,11 +36,18 @@ public:
 
 private:
     std::vector<Trade> match(int id, Side side, int price, int& quantity);
-    std::list<Order>& level(Side side, int price); // returns list of orders at a given price
+    Level& level(Side side, int price); // returns list of orders at a given price
+
+    int newSlot();
+    void freeSlot(int slot);
+    void pushBack(Level& lvl, int slot);
+    void unlink(Level& lvl, int slot);
 
     int minPrice_, maxPrice_;
     int bestBid_; // minPrice_ - 1 indicates 0 bids
     int bestAsk_; // maxPrice_ + 1 indicates 0 asks
-    std::vector<std::list<Order>> bids_, asks_; // orders indexed by price
-    std::unordered_map<int, Location> index_; // id -> location
+    std::vector<Level> bids_, asks_;
+    std::vector<Order> pool_;
+    int freeHead_ = -1;
+    std::unordered_map<int, int> index_; // order id -> slot in pool
 };
