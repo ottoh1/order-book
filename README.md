@@ -78,5 +78,3 @@ Browser Demo (using Emscripten):
 emcc -std=c++20 -O2 --bind src/order_book.cpp web/wrapper.cpp -s MODULARIZE=1 -s EXPORT_NAME=createEngine -s ALLOW_MEMORY_GROWTH=1 -o web/engine.js
 python3 -m http.server 8000 -d web
 ```
-
-Then open http://localhost:8000.
