@@ -26,7 +26,7 @@ Each row shows a change in one part of the implementation (in bold).
 |---|---|---|---|
 | Price Levels - Red-black tree<br>Orders at a Price - Linked list<br>Order Lookup by ID - Hash table | 11.7 | 90 ns | 314 ns |
 | Price Levels - Red-black tree<br>Orders at a Price - Linked list<br>Order Lookup by ID - Hash table **w/ space reserved** | 14.4 | 81 ns | 275 ns |
-| Price Levels - **Array indexed by price**<br>Orders at a Price - Linked list<br>Order Lookup by ID - Hash table w/ space reserved | 21.5 | 56 ns | 299 ns |
+| Price Levels - **Array indexed by price**<br>Orders at a Price - Linked list<br>Order Lookup by ID - Hash table w/ space reserved | 21.5 | 56 ns | 199 ns |
 | Price Levels - Array indexed by price<br>Orders at a Price - Linked list **in a preallocated pool**<br>Order Lookup by ID - Hash table w/ space reserved | 22.6 | 50 ns | 185 ns |
 | Price Levels - Array indexed by price<br>Orders at a Price - Linked list in a preallocated pool<br>Order Lookup by ID - **Array indexed by ID** | 51.1 | 34 ns | 124 ns |
 

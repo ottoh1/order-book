@@ -89,7 +89,7 @@ private:
         return orders_[i].price;
     }
 
-    // TODO 4: same rules as your real match, but use findBest
+    // Same rules as OrderBook::match, but searches every order
     std::vector<Trade> match(int id, Side side, int price, int& quantity) {
         std::vector<Trade> trades;
 

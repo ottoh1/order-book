@@ -172,7 +172,7 @@ function frame(now) {
     requestAnimationFrame(frame);
 }
 function speedChanged() {
-    const r = ordersPerSecond = 0.5 * Math.pow(600000, $("speed").value / 100);
+    const r = ordersPerSecond = 0.5 * Math.pow(200000, $("speed").value / 100);
     $("rate").textContent = (r < 10 ? r.toFixed(1) : Math.round(r).toLocaleString()) + " orders/s";
     if (r > 60) $("event").textContent = "";
 }
