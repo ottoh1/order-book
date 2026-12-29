@@ -48,7 +48,7 @@ std::vector<Action> makeActions(int count) {
 
 size_t apply(OrderBook& book, const Action& a) {
     if (a.type == Type::Limit) {
-        return book.addOrder(a.id, a.side, a.price, a.quantity)->size();
+        return book.addLimitOrder(a.id, a.side, a.price, a.quantity)->size();
     } else if (a.type == Type::Market) {
         return book.addMarketOrder(a.id, a.side, a.quantity)->size();
     } else {

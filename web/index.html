@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live order book</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0c0f1a,#eef1fb);--dim:light-dark(#555d75,#a2abc6);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d3dbf5,#29324f);--accent:light-dark(#1240e0,#8aa4ff);--buy:light-dark(#08754a,#4fd39b);--sell:light-dark(#c01f32,#ff8391);--buybar:light-dark(#c4ecd9,#134a38);--sellbar:light-dark(#fbd3d7,#571f2d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;margin:0;line-height:1.1}
+h2{font-size:18px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:4px;padding:0 14px}
+button:hover{border-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1240px;margin:auto;padding-inline:16px}
+.num{font-variant-numeric:tabular-nums}
+.buy{color:var(--buy)}.sell{color:var(--sell)}.dim{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:#1240e0;color:#fff;padding-block:18px}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(120px,300px);gap:6px 24px;align-items:center}
+h1{font-size:clamp(26px,4vw,36px)}
+header p{margin:4px 0 0;font-size:14px}
+#last{font:600 clamp(28px,4.5vw,42px)/1 "Space Grotesk",Inter,sans-serif}
+#line{width:100%;height:56px;display:block}
+@media(max-width:620px){header .wrap{grid-template-columns:minmax(0,1fr) auto}#line{grid-column:1/-1}}
+</style>
+<header><div class="wrap">
+  <div><h1>Live order book</h1><p>Simulated market with bots placing orders.</p></div>
+  <div id="last" class="num" aria-label="Last trade price">&ndash;</div>
+  <svg id="line" aria-label="Recent trade prices" role="img"></svg>
+</div></header>
+<style>
+.ctl{background:var(--zone)}
+.ctl .wrap{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:10px}
+.ctl label{display:flex;gap:10px;align-items:center;flex:1 1 280px}
+#speed{flex:1;accent-color:var(--accent);height:44px}
+#rate{min-width:10ch}
+#event{flex:1 1 100%;margin:0;min-height:24px;font-size:15px}
+</style>
+<div class="ctl"><div class="wrap">
+  <button id="pause">Pause</button><button id="step">Next order</button>
+  <label for="speed">Speed <input id="speed" type="range" min="0" max="100" value="19"><span id="rate" class="num"></span></label>
+  <p id="event" aria-live="off">Loading the engine&hellip;</p>
+</div></div>
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;padding-block:20px 32px}
+.head,.row{display:grid;grid-template-columns:9ch 8ch minmax(0,1fr);gap:10px;align-items:center}
+.head{font-size:14px;color:var(--dim);padding:6px 8px}
+.row{width:100%;height:31px;min-height:0;border:0;border-radius:0;padding:0 8px;background:none;text-align:left;font-size:15px}
+.row:hover{background:var(--zone)}
+.row b{font-weight:600}
+.bar{display:flex;align-items:center;gap:8px;height:21px}
+.bar i{height:100%;width:0;transition:width .12s}
+.asks .bar i{background:var(--sellbar)}.bids .bar i{background:var(--buybar)}
+.bar span{font-size:13px;white-space:nowrap;color:var(--accent);font-weight:600}
+.row.hit{background:light-dark(#fff0a8,#5a4b00)}
+.mid{display:flex;justify-content:space-between;gap:12px;padding:8px;border-block:1px solid var(--line);margin-block:4px;font-weight:600}
+.left,.side,.col{display:grid;gap:22px;align-content:start}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;grid-column:1/-1}
+fieldset label{position:relative}
+fieldset input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset span{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);font-weight:500}
+fieldset input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#sbuy:checked+span{background:#08754a;border-color:#08754a;color:#fff}#ssell:checked+span{background:#c01f32;border-color:#c01f32;color:#fff}
+fieldset input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.f{display:grid;gap:3px;font-size:14px}
+.f input{height:44px;border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:0 10px;font-size:16px;width:100%}
+.f input:disabled{opacity:.45}
+#send{grid-column:1/-1;background:#1240e0;border-color:#1240e0;color:#fff;font-weight:600}
+#msg{grid-column:1/-1;margin:0;font-size:14px;min-height:21px}
+.list{list-style:none;margin:8px 0 0;padding:0;font-size:15px}
+.list li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:5px 0}
+.list li.me{font-weight:600;background:var(--zone);padding-inline:6px}
+#mine button{min-height:44px}
+#trades li,#actions li{height:29px;padding:0}
+#trades li.me,#actions li.me{padding-inline:6px}
+#actions li{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+#actions span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#actions li>span:last-child{text-align:right}
+.pos{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 0;font-size:15px}
+@media(min-width:1040px){main{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,.8fr)}.side{display:contents}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr)}.left{display:contents}#recent{order:3}}
+</style>
+<main class="wrap">
+  <div class="left">
+  <section aria-label="Order book">
+    <h2>Order book</h2>
+    <div class="head"><span>Price</span><span>Shares</span><span>Size</span></div>
+    <div id="asks" class="asks"></div>
+    <div class="mid"><span>Gap between best sell and best buy</span><span id="gap" class="num"></span></div>
+    <div id="bids" class="bids"></div>
+  </section>
+  <section id="recent" aria-label="Recent orders">
+    <h2>Recent orders</h2>
+    <ul id="actions" class="list num"></ul>
+  </section>
+  </div>
+  <div class="side">
+    <div class="col">
+      <section aria-label="Place an order">
+        <h2>Place an order</h2>
+        <form id="form">
+          <fieldset aria-label="Side"><label><input type="radio" name="side" id="sbuy" checked><span>Buy</span></label><label><input type="radio" name="side" id="ssell"><span>Sell</span></label></fieldset>
+          <fieldset aria-label="Order type"><label><input type="radio" name="type" id="tlimit" checked><span>Limit</span></label><label><input type="radio" name="type" id="tmarket"><span>Market</span></label></fieldset>
+          <label class="f" for="price">Price ($)<input id="price" type="number" step="0.01" min="0.01" max="200" value="100.00" inputmode="decimal"></label>
+          <label class="f" for="qty">Shares<input id="qty" type="number" step="1" min="1" max="100000" value="100" inputmode="numeric"></label>
+          <button id="send">Place buy order</button>
+          <p id="msg" role="status" class="dim">Tap a price in the book to use it.</p>
+        </form>
+      </section>
+      <section aria-label="Your orders">
+        <h2>Your open orders</h2>
+        <p class="pos num"><span>Shares held <b id="held">0</b></span><span>Simulated profit <b id="pnl">$0.00</b></span></p>
+        <ul id="mine" class="list num"></ul>
+      </section>
+    </div>
+    <section aria-label="Recent trades">
+      <h2>Recent trades</h2>
+      <ul id="trades" class="list num"></ul>
+    </section>
+  </div>
+</main>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

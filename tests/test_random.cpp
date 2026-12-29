@@ -31,7 +31,7 @@ bool runSeed(int seed) {
         bool same = true;
 
         if (action <= 6) {
-            same = fast.addOrder(id, side, price, quantity) == slow.addOrder(id, side, price, quantity);
+            same = fast.addLimitOrder(id, side, price, quantity) == slow.addLimitOrder(id, side, price, quantity);
         } else if (action == 7) {
             same = fast.addMarketOrder(id, side, quantity) == slow.addMarketOrder(id, side, quantity);
         } else {
@@ -57,7 +57,7 @@ double timeBook() {
         Side side = (rng() % 2 == 0) ? Side::Buy : Side::Sell;
         int price = 95 + rng() % 11;
         int quantity = 1 + rng() % 20;
-        book.addOrder(id, side, price, quantity);
+        book.addLimitOrder(id, side, price, quantity);
     }
 
     auto end = std::chrono::steady_clock::now();

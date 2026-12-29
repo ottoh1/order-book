@@ -2,61 +2,6 @@
 #include <algorithm>
 #include <limits>
 
-int OrderBook::newSlot() {
-    // free list is empty: pool_.push_back({}) and return the new last index
-    // otherwise: take freeHead_, and move freeHead_ to that slot's next
-    if (freeHead_ == -1) {
-        pool_.push_back({});
-        return pool_.size() - 1;
-    }
-
-    int slot = freeHead_;
-    freeHead_ = pool_[freeHead_].next;
-    return slot;
-}
-
-void OrderBook::freeSlot(int slot) {
-    // put slot at the front of the free list
-    pool_[slot].next = freeHead_;
-    freeHead_ = slot;
-}
-
-void OrderBook::pushBack(Level& lvl, int slot) {
-    // slot goes after lvl.tail. What if the level was empty?
-    pool_[slot].prev = lvl.tail;
-    pool_[slot].next = -1;
-    if (lvl.tail == -1) {
-        lvl.head = slot;
-    } else {
-        pool_[lvl.tail].next = slot;
-    }
-    lvl.tail = slot;
-}
-
-void OrderBook::unlink(Level& lvl, int slot) {
-    // connect its two neighbors to each other.
-    // What if it was the head? The tail? Both?
-    int prev = pool_[slot].prev;
-    int next = pool_[slot].next;
-    if (prev == -1) {
-        lvl.head = next;
-    } else {
-        pool_[prev].next = next;
-    }
-    if (next == -1) {
-        lvl.tail = prev;
-    } else {
-        pool_[next].prev = prev;
-    }
-}
-
-bool OrderBook::canUseId(int id) const {
-    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] != -1) {
-        return false;
-    }
-    return true;
-}
-
 OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice, int maxId) :
     minPrice_(minPrice),
     maxPrice_(maxPrice),
@@ -64,27 +9,24 @@ OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice, int maxI
     bestAsk_(maxPrice + 1),
     bids_(maxPrice - minPrice + 1),
     asks_(maxPrice - minPrice + 1),
-    index_(maxId + 1, -1) { // vector with maxId+1 elements each set to -1)
+    index_(maxId + 1, -1) { // -1 means the id isn't in the book
         pool_.reserve(expectedOrders);
 }
 
-Level& OrderBook::level(Side side, int price) {
-    return (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
-}
+std::optional<std::vector<Trade>> OrderBook::addLimitOrder(int id, Side side, int price, int quantity) {
+    if (price < minPrice_ || price > maxPrice_ || quantity <= 0) { return std::nullopt; }
 
-std::optional<std::vector<Trade>> OrderBook::addOrder(int id, Side side, int price, int quantity) {
-    if (price < minPrice_ || price > maxPrice_ || quantity <= 0) { return std::nullopt; } // bad price or quantity
+    if (!canUseId(id)) return std::nullopt;
 
-    if (!canUseId(id)) return std::nullopt; // id already exists
-
+    // match lowers quantity to whatever is left unfilled
     std::vector<Trade> trades = match(id, side, price, quantity);
 
     if (quantity > 0) {
         int slot = newSlot();
         pool_[slot] = {id, side, price, quantity, -1, -1};
         pushBack(level(side, price), slot);
-        index_[id] =slot;
-        
+        index_[id] = slot;
+
         if (side == Side::Buy) {
             bestBid_ = std::max(bestBid_, price);
         } else {
@@ -96,17 +38,73 @@ std::optional<std::vector<Trade>> OrderBook::addOrder(int id, Side side, int pri
 }
 
 std::optional<std::vector<Trade>> OrderBook::addMarketOrder(int id, Side side, int quantity) {
-    if (quantity <= 0) { return std::nullopt; } // bad quantity
+    if (quantity <= 0) { return std::nullopt; }
 
-    if (!canUseId(id)) return std::nullopt; // id already exists
+    if (!canUseId(id)) return std::nullopt;
 
-    int p = (side == Side::Buy) ? std::numeric_limits<int>::max() : 0; // paying inf or selling for 0
+    int p = (side == Side::Buy) ? std::numeric_limits<int>::max() : 0;
     return match(id, side, p, quantity);
+}
+
+bool OrderBook::cancel(int id) {
+    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] == -1) {
+        return false;
+    }
+
+    int slot = index_[id];
+    Side side = pool_[slot].side;
+    int price = pool_[slot].price;
+    Level& lvl = level(side, price);
+
+    unlink(lvl, slot);
+    freeSlot(slot);
+
+    // if that emptied the best level, find next best price with orders
+    if (side == Side::Buy) {
+        while (bestBid_ >= minPrice_ && level(Side::Buy, bestBid_).head == -1) {
+            bestBid_--;
+        }
+    } else {
+        while (bestAsk_ <= maxPrice_ && level(Side::Sell, bestAsk_).head == -1) {
+            bestAsk_++;
+        }
+    }
+
+    index_[id] = -1;
+
+    return true;
+}
+
+std::optional<int> OrderBook::bestBid() const {
+    if (bestBid_ < minPrice_) {
+        return std::nullopt;
+    }
+    return bestBid_;
+}
+
+std::optional<int> OrderBook::bestAsk() const {
+    if (bestAsk_ > maxPrice_) {
+        return std::nullopt;
+    }
+    return bestAsk_;
+}
+
+int OrderBook::quantityAt(Side side, int price) const {
+    if (price < minPrice_ || price > maxPrice_) { return 0; }
+
+    const auto& orders = (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
+
+    int total = 0;
+    for (int slot = orders.head; slot != -1; slot = pool_[slot].next) {
+        total += pool_[slot].quantity;
+    }
+
+    return total;
 }
 
 std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity) {
     std::vector<Trade> trades;
-    if (side == Side::Buy) { // buying if ask <= buy price
+    if (side == Side::Buy) {
         while (quantity > 0 && bestAsk_ <= maxPrice_ && bestAsk_ <= price) {
             Order& order = pool_[level(Side::Sell, bestAsk_).head];
 
@@ -127,7 +125,7 @@ std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity)
 
             quantity -= quantity_sold;
         }
-    } else { // selling if bid >= sell price
+    } else {
         while (quantity > 0 && bestBid_ >= minPrice_ && bestBid_ >= price) {
             Order& order = pool_[level(Side::Buy, bestBid_).head];
 
@@ -152,57 +150,56 @@ std::vector<Trade> OrderBook::match(int id, Side side, int price, int& quantity)
     return trades;
 }
 
-bool OrderBook::cancel(int id) {
-    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] == -1) {
+Level& OrderBook::level(Side side, int price) {
+    return (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
+}
+
+bool OrderBook::canUseId(int id) const {
+    if (id < 0 || id >= static_cast<int>(index_.size()) || index_[id] != -1) {
         return false;
     }
-
-    int slot = index_[id];
-    Side side = pool_[slot].side;
-    int price = pool_[slot].price;
-    Level& lvl = level(side, price);
-
-    unlink(lvl, slot);
-    freeSlot(slot);
-
-    if (side == Side::Buy) {
-        while (bestBid_ >= minPrice_ && level(Side::Buy, bestBid_).head == -1) {
-            bestBid_ --;
-        }
-    } else {
-        while (bestAsk_ <= maxPrice_ && level(Side::Sell, bestAsk_).head == -1) {
-            bestAsk_ ++;
-        }
-    }
-
-    index_[id] = -1;
-
     return true;
 }
 
-std::optional<int> OrderBook::bestBid() const {
-    if (bestBid_ < minPrice_) { // side is empty
-        return std::nullopt;
+int OrderBook::newSlot() {
+    if (freeHead_ == -1) { // no freed slots
+        pool_.push_back({});
+        return pool_.size() - 1;
     }
-    return bestBid_;
+
+    int slot = freeHead_;
+    freeHead_ = pool_[freeHead_].next;
+    return slot;
 }
 
-std::optional<int> OrderBook::bestAsk() const {
-    if (bestAsk_ > maxPrice_) { // side is empty
-        return std::nullopt;
-    }
-    return bestAsk_;
+void OrderBook::freeSlot(int slot) {
+    pool_[slot].next = freeHead_;
+    freeHead_ = slot;
 }
 
-int OrderBook::quantityAt(Side side, int price) const {
-    if (price < minPrice_ || price > maxPrice_) { return 0; }
-
-    const auto& orders = (side == Side::Buy) ? bids_[price - minPrice_] : asks_[price - minPrice_];
-
-    int total = 0;
-    for (int slot = orders.head; slot != -1; slot = pool_[slot].next) {
-        total += pool_[slot].quantity;
+void OrderBook::pushBack(Level& lvl, int slot) {
+    pool_[slot].prev = lvl.tail;
+    pool_[slot].next = -1;
+    if (lvl.tail == -1) { // level was empty
+        lvl.head = slot;
+    } else {
+        pool_[lvl.tail].next = slot;
     }
+    lvl.tail = slot;
+}
 
-    return total;
+void OrderBook::unlink(Level& lvl, int slot) {
+    // connect the two neighbors to each other
+    int prev = pool_[slot].prev;
+    int next = pool_[slot].next;
+    if (prev == -1) { // slot was the head
+        lvl.head = next;
+    } else {
+        pool_[prev].next = next;
+    }
+    if (next == -1) { // slot was the tail
+        lvl.tail = prev;
+    } else {
+        pool_[next].prev = prev;
+    }
 }

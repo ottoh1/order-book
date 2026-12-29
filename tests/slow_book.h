@@ -13,7 +13,7 @@ struct SlowOrder {
 
 class SlowBook {
 public:
-    std::optional<std::vector<Trade>> addOrder(int id, Side side, int price, int quantity) {
+    std::optional<std::vector<Trade>> addLimitOrder(int id, Side side, int price, int quantity) {
         if (price <= 0 || quantity <= 0 || findId(id) != -1) return std::nullopt;
 
         std::vector<Trade> trades = match(id, side, price, quantity);
