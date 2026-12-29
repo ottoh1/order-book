@@ -1,6 +1,8 @@
 #include "order_book.h"
 #include <cassert>
 #include <iostream>
+#include <limits>
+#include <stdexcept>
 
 void testRejectsBadOrders() {
     OrderBook book;
@@ -176,6 +178,28 @@ void testIdFreedAfterFill() {
     assert(book.bestAsk() == 1005);
 }
 
+bool constructorThrows(int minPrice, int maxPrice, int maxId) {
+    try {
+        OrderBook book(0, minPrice, maxPrice, maxId);
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+void testConstructorRejectsBadRanges() {
+    const int smallest = std::numeric_limits<int>::min();
+    const int largest = std::numeric_limits<int>::max();
+
+    assert(constructorThrows(200, 100, 50));
+    assert(constructorThrows(1, 100, -1));
+    assert(constructorThrows(1, 100, largest));
+    assert(constructorThrows(1, largest, 50));
+    assert(constructorThrows(smallest, 100, 50));
+    assert(constructorThrows(-2000000000, 2000000000, 50));
+    assert(!constructorThrows(100, 100, 0));
+}
+
 int main() {
     testRejectsBadOrders();
     testLimitBuyLeftoverWaits();
@@ -192,6 +216,7 @@ int main() {
     testRejectsIdOutsideRange();
     testCancelIdOutsideRange();
     testIdFreedAfterFill();
+    testConstructorRejectsBadRanges();
 
     std::cout << "all tests passed\n";
 }

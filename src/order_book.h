@@ -33,6 +33,7 @@ struct Trade {
 class OrderBook {
 public:
     // expectedOrders reserves space up front in the pool
+    // Throws std::invalid_argument if range is invalid
     explicit OrderBook(size_t expectedOrders = 0, int minPrice = 1, int maxPrice = 20000, int maxId = 1000000);    
 
     // Trades at the given price or better

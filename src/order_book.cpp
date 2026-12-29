@@ -1,9 +1,25 @@
 #include "order_book.h"
 #include <algorithm>
 #include <limits>
+#include <stdexcept>
+
+// Throws if the ranges can't be used, otherwise returns minPrice
+static int checkRanges(int minPrice, int maxPrice, int maxId) {
+    const int smallest = std::numeric_limits<int>::min();
+    const int largest = std::numeric_limits<int>::max();
+
+    if (maxPrice < minPrice) throw std::invalid_argument("maxPrice is less than minPrice");
+    if (maxId < 0) throw std::invalid_argument("maxId is negative");
+
+    if (minPrice == smallest || maxPrice == largest || maxId == largest ||
+    static_cast<long long>(maxPrice) - minPrice >= largest) {
+        throw std::invalid_argument("price or id range is too large");
+    }
+    return minPrice;
+}
 
 OrderBook::OrderBook(size_t expectedOrders, int minPrice, int maxPrice, int maxId) :
-    minPrice_(minPrice),
+    minPrice_(checkRanges(minPrice, maxPrice, maxId)),
     maxPrice_(maxPrice),
     bestBid_(minPrice - 1),
     bestAsk_(maxPrice + 1),
