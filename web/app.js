@@ -132,7 +132,9 @@ function render(now) {
     if (hits.size > 400) hits.clear();
     $("gap").textContent = asks[0] && bids[0] ? money(asks[0].price - bids[0].price) : "–";
     $("last").textContent = money(last);
-    const profit = (cash + held * last) / 100;
+    // Value shares at the price they could be sold (or bought back) at right now
+    const exit = held > 0 ? bids[0] : asks[0];
+    const profit = (cash + held * (exit ? exit.price : last)) / 100;
     $("held").textContent = held.toLocaleString();
     $("pnl").textContent = (profit < 0 ? "-$" : "$") + Math.abs(profit).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     if (tradesChanged) {
@@ -153,7 +155,7 @@ function render(now) {
             : '<li class="dim">None yet. A limit order that doesn\'t trade right away shows up here.</li>';
     }
 }
-let ordersPerSecond = 6, done = 0, countedAt = 0;
+let ordersPerSecond = 6;
 function rate() { return ordersPerSecond; }
 function frame(now) {
     const seconds = Math.min(0.1, (now - before) / 1000);
@@ -162,14 +164,9 @@ function frame(now) {
         owed += seconds * rate();
         const stopAt = performance.now() + 12;
         while (owed >= 1) {
-            for (let i = 0; i < 100 && owed >= 1; i++) { botTurn(); owed--; done++; }
+            for (let i = 0; i < 100 && owed >= 1; i++) { botTurn(); owed--; }
             if (performance.now() > stopAt) owed = 0;
         }
-    }
-    if (now - countedAt > 500) {
-        if (rate() > 60 && !paused) $("event").textContent = `Handling ${(Math.round(done / (now - countedAt) * 100) * 10).toLocaleString()} orders per second.`;
-        done = 0;
-        countedAt = now;
     }
     render(now);
     requestAnimationFrame(frame);
@@ -177,6 +174,7 @@ function frame(now) {
 function speedChanged() {
     const r = ordersPerSecond = 0.5 * Math.pow(600000, $("speed").value / 100);
     $("rate").textContent = (r < 10 ? r.toFixed(1) : Math.round(r).toLocaleString()) + " orders/s";
+    if (r > 60) $("event").textContent = "";
 }
 function formChanged() {
     $("price").disabled = $("tmarket").checked;

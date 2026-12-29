@@ -27,12 +27,14 @@ header{background:#1240e0;color:#fff;padding-block:18px}
 header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(120px,300px);gap:6px 24px;align-items:center}
 h1{font-size:clamp(26px,4vw,36px)}
 header p{margin:4px 0 0;font-size:14px}
+header a{color:#fff}
+header a:focus-visible{outline-color:#fff}
 #last{font:600 clamp(28px,4.5vw,42px)/1 "Space Grotesk",Inter,sans-serif}
 #line{width:100%;height:56px;display:block}
 @media(max-width:620px){header .wrap{grid-template-columns:minmax(0,1fr) auto}#line{grid-column:1/-1}}
 </style>
 <header><div class="wrap">
-  <div><h1>Live order book</h1><p>Simulated market with bots placing orders.</p></div>
+  <div><h1>Live order book</h1><p>Simulated market. Bots place the other orders.</p><p><a href="mailto:ottohoffman@berkeley.edu">ottohoffman@berkeley.edu</a></p></div>
   <div id="last" class="num" aria-label="Last trade price">&ndash;</div>
   <svg id="line" aria-label="Recent trade prices" role="img"></svg>
 </div></header>
