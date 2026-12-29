@@ -2,7 +2,7 @@
 
 A limit order book and matching engine in C++. It supports limit orders, market orders, partial fills and cancels, and matches by best price, then oldest order.
 
-[**Browser Demo**](https://YOUR_USERNAME.github.io/YOUR_REPO/web/) - The C++ engine, compiled to WebAssembly, with simulated traders.
+[**Browser Demo**](https://ottoh1.github.io/order-book/web/) - The C++ engine, compiled to WebAssembly, with simulated traders.
 
 
 ## How it works
